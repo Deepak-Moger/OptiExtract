@@ -153,9 +153,7 @@ This project fulfills all requirements of the OptiExtract internship take-home a
 - ✅ Error handling
 - ✅ Type hints and docstrings
 
-## Author
 
-Submission for OptiExtract Internship Take-Home Assignment
 
 ## License
 
