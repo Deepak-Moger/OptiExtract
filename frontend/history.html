@@ -1,0 +1,212 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>OptiExtract - File History</title>
+    <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+    <div class="container">
+        <header>
+            <h1>Opti<span class="highlight">Extract</span> File Uploader</h1>
+            <p class="subtitle">View your uploaded documents</p>
+        </header>
+
+        <nav class="navigation">
+            <a href="upload.html" class="nav-link">Upload File</a>
+            <a href="history.html" class="nav-link active">File History</a>
+        </nav>
+
+        <main class="history-section">
+            <div class="history-card">
+                <div class="card-header">
+                    <h2>Upload History</h2>
+                    <button id="refreshButton" class="btn btn-secondary">
+                        <span id="refreshIcon">↻</span> Refresh
+                    </button>
+                </div>
+
+                <div id="loadingSpinner" class="loading-container" style="display: none;">
+                    <div class="spinner large"></div>
+                    <p>Loading files...</p>
+                </div>
+
+                <div id="errorMessage" class="status-message error" style="display: none;"></div>
+
+                <div id="tableContainer" style="display: none;">
+                    <div class="table-wrapper">
+                        <table id="filesTable">
+                            <thead>
+                                <tr>
+                                    <th>ID</th>
+                                    <th>Original Filename</th>
+                                    <th>System Filename</th>
+                                    <th>File Size</th>
+                                    <th>Uploaded At</th>
+                                </tr>
+                            </thead>
+                            <tbody id="filesTableBody">
+                                <!-- File rows will be inserted here -->
+                            </tbody>
+                        </table>
+                    </div>
+
+                    <div id="emptyState" class="empty-state" style="display: none;">
+                        <svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                            <path d="M13 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9z"></path>
+                            <polyline points="13 2 13 9 20 9"></polyline>
+                        </svg>
+                        <h3>No files uploaded yet</h3>
+                        <p>Upload your first file to see it appear here.</p>
+                        <a href="upload.html" class="btn btn-primary">Upload File</a>
+                    </div>
+                </div>
+            </div>
+        </main>
+
+        <footer>
+            <p>&copy; 2025 OptiExtract. Internship Take-Home Assignment.</p>
+        </footer>
+    </div>
+
+    <script>
+        // API endpoint base URL
+        const API_BASE_URL = 'http://localhost:8000';
+
+        // Get DOM elements
+        const loadingSpinner = document.getElementById('loadingSpinner');
+        const errorMessage = document.getElementById('errorMessage');
+        const tableContainer = document.getElementById('tableContainer');
+        const filesTableBody = document.getElementById('filesTableBody');
+        const emptyState = document.getElementById('emptyState');
+        const refreshButton = document.getElementById('refreshButton');
+
+        // Load files on page load
+        document.addEventListener('DOMContentLoaded', loadFiles);
+
+        // Refresh button click handler
+        refreshButton.addEventListener('click', loadFiles);
+
+        // Load files from API
+        async function loadFiles() {
+            // Show loading state
+            showLoading();
+
+            try {
+                // Fetch files from API
+                const response = await fetch(`${API_BASE_URL}/files`);
+
+                if (!response.ok) {
+                    throw new Error(`HTTP error! status: ${response.status}`);
+                }
+
+                const files = await response.json();
+
+                // Display files in table
+                displayFiles(files);
+
+            } catch (error) {
+                // Show error message
+                showError(`Failed to load files: ${error.message}. Make sure the server is running.`);
+            }
+        }
+
+        // Display files in table
+        function displayFiles(files) {
+            // Hide loading and error
+            loadingSpinner.style.display = 'none';
+            errorMessage.style.display = 'none';
+            tableContainer.style.display = 'block';
+
+            // Clear existing rows
+            filesTableBody.innerHTML = '';
+
+            // Check if there are any files
+            if (files.length === 0) {
+                emptyState.style.display = 'flex';
+                return;
+            }
+
+            emptyState.style.display = 'none';
+
+            // Create table rows
+            files.forEach(file => {
+                const row = document.createElement('tr');
+
+                row.innerHTML = `
+                    <td>${file.id}</td>
+                    <td class="filename-cell">
+                        <span class="filename-text" title="${escapeHtml(file.original_filename)}">
+                            ${escapeHtml(file.original_filename)}
+                        </span>
+                    </td>
+                    <td class="system-filename-cell">
+                        <code>${escapeHtml(file.system_filename)}</code>
+                    </td>
+                    <td>${formatFileSize(file.file_size_bytes)}</td>
+                    <td>${formatDate(file.uploaded_at)}</td>
+                `;
+
+                filesTableBody.appendChild(row);
+            });
+        }
+
+        // Show loading state
+        function showLoading() {
+            loadingSpinner.style.display = 'flex';
+            errorMessage.style.display = 'none';
+            tableContainer.style.display = 'none';
+        }
+
+        // Show error message
+        function showError(message) {
+            loadingSpinner.style.display = 'none';
+            errorMessage.textContent = message;
+            errorMessage.style.display = 'block';
+            tableContainer.style.display = 'none';
+        }
+
+        // Format file size in human-readable format
+        function formatFileSize(bytes) {
+            if (bytes === 0) return '0 Bytes';
+            const k = 1024;
+            const sizes = ['Bytes', 'KB', 'MB', 'GB'];
+            const i = Math.floor(Math.log(bytes) / Math.log(k));
+            return Math.round((bytes / Math.pow(k, i)) * 100) / 100 + ' ' + sizes[i];
+        }
+
+        // Format date in readable format
+        function formatDate(dateString) {
+            const date = new Date(dateString);
+            const now = new Date();
+            const diffMs = now - date;
+            const diffMins = Math.floor(diffMs / 60000);
+            const diffHours = Math.floor(diffMs / 3600000);
+            const diffDays = Math.floor(diffMs / 86400000);
+
+            // Show relative time for recent uploads
+            if (diffMins < 1) return 'Just now';
+            if (diffMins < 60) return `${diffMins} minute${diffMins > 1 ? 's' : ''} ago`;
+            if (diffHours < 24) return `${diffHours} hour${diffHours > 1 ? 's' : ''} ago`;
+            if (diffDays < 7) return `${diffDays} day${diffDays > 1 ? 's' : ''} ago`;
+
+            // Otherwise show formatted date
+            return date.toLocaleString('en-US', {
+                year: 'numeric',
+                month: 'short',
+                day: 'numeric',
+                hour: '2-digit',
+                minute: '2-digit'
+            });
+        }
+
+        // Escape HTML to prevent XSS
+        function escapeHtml(text) {
+            const div = document.createElement('div');
+            div.textContent = text;
+            return div.innerHTML;
+        }
+    </script>
+</body>
+</html>
